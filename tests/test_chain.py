@@ -45,8 +45,6 @@ def test_verify_jsonl_pass_and_fail(tmp_path: Path) -> None:
     text = store.path.read_text(encoding="utf-8")
     ok = verify_jsonl(text)
     assert ok["verdict"] == "PASS"
-    tampered = text.replace("impact", "TAMPER", 1)
-    # child_impact extra key change does not break core hash; tamper evidence
     lines = text.splitlines()
     import json
     obj = json.loads(lines[0])

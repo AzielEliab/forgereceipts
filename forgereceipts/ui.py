@@ -589,15 +589,11 @@ def _plain_for(row: dict[str, Any]) -> str:
 
 
 def _verify_dict(store: ForgeStore) -> dict[str, Any]:
-    result = store.verify()
-    return {
-        "ok": result.ok,
-        "verdict": "PASS" if result.ok else "FAIL",
-        "length": result.length,
-        "errors": list(result.errors),
-        "first_hash": result.first_hash,
-        "last_hash": result.last_hash,
-    }
+    if store.path.is_file():
+        text = store.path.read_text(encoding="utf-8")
+    else:
+        text = ""
+    return verify_jsonl(text)
 
 
 def make_server(

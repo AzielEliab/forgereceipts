@@ -146,6 +146,30 @@ def parse_payload(text: str) -> dict[str, Any]:
     return {"kind": "receipt", "receipts": [rec], "raw": obj}
 
 
+def _note_unbound(plain: str, coverage: Any) -> str:
+    """Append a visible mark when supplementary fields are outside the proof."""
+    names: list[str] = []
+    entries: list[Any]
+    if isinstance(coverage, dict):
+        entries = [coverage]
+    elif isinstance(coverage, list):
+        entries = coverage
+    else:
+        return plain
+    seen: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        for name in entry.get("unbound_fields") or []:
+            if not isinstance(name, str) or name in seen:
+                continue
+            seen.add(name)
+            names.append(name.replace("\n", " ").replace("\r", " "))
+    if not names:
+        return plain
+    return plain + " Unbound fields (not covered): " + ", ".join(names) + "."
+
+
 def verify_one(receipt: dict[str, Any]) -> dict[str, Any]:
     errors: list[str] = []
     try:
@@ -160,14 +184,21 @@ def verify_one(receipt: dict[str, Any]) -> dict[str, Any]:
             "hash": receipt.get("hash"),
             "errors": [str(exc)],
         }
-    ok = rec.hash_ok()
-    if not ok:
+    from forgereceipts.store import supplement_issues
+
+    issues = supplement_issues(receipt)
+    errors.extend(issues["errors"])
+    hash_ok = rec.hash_ok()
+    if not hash_ok:
         errors.append("stored hash does not match SHA-256 of the receipt fields")
-    plain = (
-        "This receipt looks whole. The hash matches."
-        if ok
-        else "This receipt does not match its hash."
-    )
+    ok = hash_ok and not issues["errors"]
+    if not hash_ok:
+        plain = "This receipt does not match its hash."
+    elif issues["errors"]:
+        plain = "Covered supplementary fields do not match this receipt."
+    else:
+        plain = "This receipt looks whole. The hash matches."
+        plain = _note_unbound(plain, issues["coverage"])
     result = {
         "ok": ok,
         "verdict": "PASS" if ok else "FAIL",
@@ -176,6 +207,7 @@ def verify_one(receipt: dict[str, Any]) -> dict[str, Any]:
         "hash": rec.hash,
         "recomputed_hash": rec.recomputed_hash(),
         "errors": errors,
+        "coverage": issues["coverage"],
         "not_legal_proof": True,
         "not_legal_advice": True,
     }
@@ -199,14 +231,17 @@ def verify_payload(payload: dict[str, Any]) -> dict[str, Any]:
         chain = verify_jsonl(jsonl)
         chain_ok = bool(chain.get("ok"))
         ok = ok and chain_ok
+        if ok:
+            plain = _note_unbound(
+                "These receipts look whole. The hashes match.",
+                chain.get("coverage"),
+            )
+        else:
+            plain = "One or more receipts failed the hash check."
         return {
             "ok": ok,
             "verdict": "PASS" if ok else "FAIL",
-            "plain": (
-                "These receipts look whole. The hashes match."
-                if ok
-                else "One or more receipts failed the hash check."
-            ),
+            "plain": plain,
             "disclaimer": NOT_LEGAL_PROOF,
             "count": len(receipts),
             "receipts": results,
