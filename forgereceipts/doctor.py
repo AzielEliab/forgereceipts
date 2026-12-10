@@ -99,11 +99,22 @@ def _check_chain(directory: Path) -> tuple[bool, str, str]:
     result = verify_jsonl(text)
     ok = bool(result.get("ok"))
     detail = str(result.get("verdict") or "FAIL")
-    plain = (
-        "Your saved receipts still match their hashes."
-        if ok
-        else "A saved receipt no longer matches its hash."
-    )
+    names: list[str] = []
+    for entry in result.get("coverage") or []:
+        if not isinstance(entry, dict):
+            continue
+        for name in entry.get("unbound_fields") or []:
+            if isinstance(name, str) and name not in names:
+                names.append(name.replace("\n", " ").replace("\r", " "))
+    if not ok:
+        plain = "A saved receipt no longer matches its hash."
+    elif names:
+        plain = (
+            "Your saved receipts still match their hashes. "
+            "Unbound fields (not covered): " + ", ".join(names) + "."
+        )
+    else:
+        plain = "Your saved receipts still match their hashes."
     return ok, detail, plain
 
 

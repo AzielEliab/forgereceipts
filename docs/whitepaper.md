@@ -137,18 +137,39 @@ without taking down the product.
 
 ## 5. Ledger (TemporalLock)
 
-Each receipt hashes:
+Each receipt's core hash covers:
 
 `timestamp, summary, evidence, confidence, prev_hash`
 
 SHA-256 of canonical UTF-8 JSON (sorted keys, compact separators).
-Genesis `prev_hash` is 64 zero hex characters. Extra ForgeReceipts
-fields (`kind`, `child_impact`, `file_sha256`, `private_note`) ride on
-the JSONL line. Child impact is also copied into `evidence` so it
-enters the core hash. Private notes do not.
+Genesis `prev_hash` is 64 zero hex characters. The receipt `hash`
+field is not an input. TemporalLock's core field set is unchanged.
 
-Verify walks hashes and consecutive links and returns PASS or FAIL.
-Forks are valid and detectable; this product does not pick a winner.
+ForgeReceipts supplementary fields use schema
+`forgereceipts.supplement/v1`. One last `evidence` line,
+`SUPPLEMENT_COVERAGE:`, carries the commitments, so the core hash
+covers that line:
+
+- **Public commitment.** SHA-256 of every public supplementary field.
+  Known keys: `kind`, `child_impact`, `file_sha256`, `file_name`,
+  `imported`, `imported_hash`. Any other public extra key is covered
+  the same way. Changing one changes the receipt hash. Child impact
+  is still copied into the evidence body as well.
+- **Private commitment.** Salted SHA-256 of `private_note`. The note
+  text is not an input to the core hash. The 32-byte salt is public
+  and stored on the receipt so the commitment can be recomputed. A
+  missing note is committed as `{}`. The chain file still stores the
+  note text on this computer.
+- **Unbound names.** Listed in `unbound_fields` on that same line.
+  This version writes an empty list, because every public key is
+  covered. A row with no coverage line is older: verification names
+  every supplementary key as unbound and does not rewrite the row.
+
+`forgereceipts.store.coverage_spec` is the exact preimage contract.
+
+Verify walks hashes, consecutive links, and these commitments, and
+returns PASS or FAIL. Forks are valid and detectable; this product
+does not pick a winner.
 
 ---
 
