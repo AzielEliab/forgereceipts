@@ -175,9 +175,21 @@ def main(argv: list[str] | None = None) -> int:
             )
             print("Try: forgereceipts ui", file=sys.stderr)
             return 2
-        from forgereceipts.ui import serve
+        from forgereceipts.ui import DEFAULT_PORT, cli_port_choice, port_in_use, serve
 
-        serve(host=host, port=args.port, data_dir=args.data_dir)
+        port, fallback = cli_port_choice(args.port, DEFAULT_PORT, argv=argv)
+        try:
+            serve(host=host, port=port, data_dir=args.data_dir, fallback=fallback)
+        except OSError as exc:
+            if not port_in_use(exc):
+                raise
+            print(
+                f"Could not listen on {host}:{port}: address already in use "
+                "(by ForgeReceipts or another local app).",
+                file=sys.stderr,
+            )
+            print("Try: forgereceipts ui --port <other port>", file=sys.stderr)
+            return 1
         return 0
 
     if args.cmd == "doctor":
