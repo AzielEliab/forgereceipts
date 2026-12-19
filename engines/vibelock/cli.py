@@ -21,6 +21,25 @@ from vibelock.io import load_audio
 from vibelock.scoring import analyze, format_human
 
 
+def port_number(value: str) -> int:
+    """argparse type for --port: a whole number from 0 to 65535 (0 = OS-picked free port).
+
+    Rejects out-of-range values up front with a usage error (exit 2) instead of
+    letting the bind fail later with OverflowError.
+    """
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError(
+            f"port must be a whole number from 0 to 65535 (got {value!r})"
+        ) from None
+    if not 0 <= port <= 65535:
+        raise argparse.ArgumentTypeError(
+            f"port must be a whole number from 0 to 65535 (got {port})"
+        )
+    return port
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="vibelock",
@@ -56,7 +75,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_ui = sub.add_parser("ui", aliases=["serve"], help="Run the localhost UI (127.0.0.1).")
     p_ui.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1).")
-    p_ui.add_argument("--port", type=int, default=8760, help="Bind port (default 8760).")
+    p_ui.add_argument("--port", type=port_number, default=8760, help="Bind port (default 8760).")
     return parser
 
 

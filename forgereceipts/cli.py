@@ -14,6 +14,25 @@ from forgereceipts import __version__
 from forgereceipts.debug import debug_enabled, debug_log
 from forgereceipts.plain import NOT_LEGAL_PROOF, PlainError
 
+
+def port_number(value: str) -> int:
+    """argparse type for --port: a whole number from 0 to 65535 (0 = OS-picked free port).
+
+    Rejects out-of-range values up front with a usage error (exit 2) instead of
+    letting the bind fail later with OverflowError.
+    """
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError(
+            f"port must be a whole number from 0 to 65535 (got {value!r})"
+        ) from None
+    if not 0 <= port <= 65535:
+        raise argparse.ArgumentTypeError(
+            f"port must be a whole number from 0 to 65535 (got {port})"
+        )
+    return port
+
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 HELP_TEXT = f"""\
@@ -112,7 +131,7 @@ def _build_parser() -> HumanParser:
         epilog="Prints one line: Open http://127.0.0.1:<port>/",
     )
     ui_p.add_argument("--host", default="127.0.0.1", help="loopback address (127.0.0.1)")
-    ui_p.add_argument("--port", type=int, default=8787, help="port (default 8787)")
+    ui_p.add_argument("--port", type=port_number, default=8787, help="port (default 8787)")
     ui_p.add_argument("--data-dir", default=None, help="folder for receipts (default ./.forgereceipts)")
 
     doc_p = sub.add_parser(

@@ -25,6 +25,25 @@ from staticclock.engine import OUTPUT_FIELDS, StaticClock
 from staticclock.zones import list_timezones
 
 
+def port_number(value: str) -> int:
+    """argparse type for --port: a whole number from 0 to 65535 (0 = OS-picked free port).
+
+    Rejects out-of-range values up front with a usage error (exit 2) instead of
+    letting the bind fail later with OverflowError.
+    """
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError(
+            f"port must be a whole number from 0 to 65535 (got {value!r})"
+        ) from None
+    if not 0 <= port <= 65535:
+        raise argparse.ArgumentTypeError(
+            f"port must be a whole number from 0 to 65535 (got {port})"
+        )
+    return port
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="staticclock",
@@ -65,14 +84,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Serve the local advisory UI on 127.0.0.1 (no memory of past advisories).",
     )
     p_ui.add_argument("--host", default="127.0.0.1", help="Loopback host (default 127.0.0.1).")
-    p_ui.add_argument("--port", type=int, default=8765, help="Port (default 8765).")
+    p_ui.add_argument("--port", type=port_number, default=8765, help="Port (default 8765).")
 
     p_serve = sub.add_parser(
         "serve",
         help="Alias for ui. Bind 127.0.0.1 only.",
     )
     p_serve.add_argument("--host", default="127.0.0.1", help="Loopback host (default 127.0.0.1).")
-    p_serve.add_argument("--port", type=int, default=8765, help="Port (default 8765).")
+    p_serve.add_argument("--port", type=port_number, default=8765, help="Port (default 8765).")
 
     return parser
 
