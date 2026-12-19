@@ -25,6 +25,25 @@ from godlock.config import DATA_DIR_NAME, DEFAULT_BIND_HOST, DEFAULT_BIND_PORT, 
 from godlock.engine import GodLockEngine
 
 
+def port_number(value: str) -> int:
+    """argparse type for --port: a whole number from 0 to 65535 (0 = OS-picked free port).
+
+    Rejects out-of-range values up front with a usage error (exit 2) instead of
+    letting the bind fail later with OverflowError.
+    """
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError(
+            f"port must be a whole number from 0 to 65535 (got {value!r})"
+        ) from None
+    if not 0 <= port <= 65535:
+        raise argparse.ArgumentTypeError(
+            f"port must be a whole number from 0 to 65535 (got {port})"
+        )
+    return port
+
+
 def _data_dir(args: argparse.Namespace) -> Path:
     if getattr(args, "data_dir", None):
         return Path(args.data_dir)
@@ -73,7 +92,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_serve = sub.add_parser("serve", help="Run the localhost HTTP UI/API.")
     p_serve.add_argument("--host", default=DEFAULT_BIND_HOST, help="Bind host (default 127.0.0.1).")
-    p_serve.add_argument("--port", type=int, default=DEFAULT_BIND_PORT, help="Bind port (default 8080).")
+    p_serve.add_argument("--port", type=port_number, default=DEFAULT_BIND_PORT, help="Bind port (default 8080).")
 
     p_sub = sub.add_parser("submit", help="Record a counter-argument (offline).")
     p_sub.add_argument("--text", required=True, help="Stress-test text.")
